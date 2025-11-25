@@ -7,12 +7,8 @@ app.use(express.json());
 
 // Helper to build full download URL from video ID
 function buildVideoDownloadUrl(videoId) {
-  const base =
-    process.env.VIDEO_DOWNLOAD_BASE_URL || 'https://example.com/videos';
-
-  // Ensure no trailing slash on base
-  const normalizedBase = base.endsWith('/') ? base.slice(0, -1) : base;
-  return `${normalizedBase}/${videoId}`;
+  // Use OpenAI Videos API content endpoint
+  return `https://api.openai.com/v1/videos/${videoId}/content?variant=video`;
 }
 
 // Handle all POST requests to this function
@@ -48,4 +44,3 @@ app.post('*', (req, res) => {
 
 // Export Express app as the handler for Vercel
 module.exports = app;
-

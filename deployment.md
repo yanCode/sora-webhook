@@ -39,26 +39,18 @@ Webhook 事件示例（来自 Sora）：
   - `type`：事件类型（`video.completed` 或 `video.failed`）。
   - `data.id`：视频 ID。
 - 当 `type === "video.completed"` 时：
-  - 根据环境变量 `VIDEO_DOWNLOAD_BASE_URL` 和 `data.id` 生成完整下载链接。
+  - 根据 `data.id` 生成 OpenAI 视频下载链接。
   - 将 `video.completed` 事件与下载链接打印到日志，例如：
-    - `[Sora Webhook] video.completed id=video_abc123 download_url=https://your-download-host/videos/video_abc123`
+    - `[Sora Webhook] video.completed id=video_abc123 download_url=https://api.openai.com/v1/videos/video_abc123/content?variant=video`
 - 当 `type === "video.failed"` 时：
   - 记录失败日志。
 - 任何有效请求统一返回 `HTTP 200` 与 JSON：`{ "received": true }`。
 
-**下载链接生成规则：**
+**下载链接生成规则（当前示例）：**
 
 ```text
-VIDEO_DOWNLOAD_BASE_URL（去掉末尾斜杠） + "/" + 视频ID
+https://api.openai.com/v1/videos/{video_id}/content?variant=video
 ```
-
-例如：
-
-- `VIDEO_DOWNLOAD_BASE_URL = https://sora.example.com/videos`
-- `data.id = video_abc123`
-- 拼接结果：`https://sora.example.com/videos/video_abc123`
-
-> 说明：真正的下载地址规则取决于你在 Sora 或你自己的媒资系统中的配置，这里用 `VIDEO_DOWNLOAD_BASE_URL` 让你可以自由控制前缀，而不在代码中写死。
 
 ---
 
@@ -79,16 +71,10 @@ npm install
 
 ### 3. 配置环境变量（可选但推荐）
 
-在本地运行时，可以通过设置环境变量 `VIDEO_DOWNLOAD_BASE_URL` 来控制下载链接前缀，例如：
-
-```bash
-export VIDEO_DOWNLOAD_BASE_URL="https://sora.example.com/videos"
-```
-
-如果未设置，该变量默认值为：
+在本地运行时，无需额外配置下载前缀，代码会直接使用 OpenAI 视频下载链接格式：
 
 ```text
-https://example.com/videos
+https://api.openai.com/v1/videos/{video_id}/content?variant=video
 ```
 
 ### 4. 启动本地服务器
@@ -129,7 +115,7 @@ curl -X POST http://localhost:3000/api/sora-webhook \
 在启动服务器的终端中，可以看到类似日志：
 
 ```text
-[Sora Webhook] video.completed id=video_abc123 download_url=https://sora.example.com/videos/video_abc123
+[Sora Webhook] video.completed id=video_abc123 download_url=https://api.openai.com/v1/videos/video_abc123/content?variant=video
 ```
 
 如果 `type` 为 `video.failed`，示例：
@@ -205,15 +191,7 @@ curl -X POST http://localhost:3000/api/sora-webhook \
 
 ### 4. 配置环境变量
 
-部署完成后，建议配置 `VIDEO_DOWNLOAD_BASE_URL`，以控制生成的下载链接前缀：
-
-1. 在 Vercel 控制台，打开你的项目。
-2. 进入 **“Settings” → “Environment Variables”**。
-3. 添加一条环境变量：
-   - Name：`VIDEO_DOWNLOAD_BASE_URL`
-   - Value：例如 `https://sora.example.com/videos`
-   - Environment：选择 `Production`（如需在 Preview / Development 环境也生效，可勾选对应选项）。
-4. 修改后点击 **“Save”** 并触发一次重新部署（例如重新推送代码或在 Vercel 中手动 Redeploy）。
+当前示例不再依赖 `VIDEO_DOWNLOAD_BASE_URL` 环境变量生成下载前缀，如需要自定义前缀，可自行在代码中扩展。
 
 ---
 
@@ -281,7 +259,7 @@ curl -X POST https://sora-webhook-listener.vercel.app/api/sora-webhook \
 3. 在日志中应能看到类似输出：
 
 ```text
-[Sora Webhook] video.completed id=video_abc123 download_url=https://sora.example.com/videos/video_abc123
+[Sora Webhook] video.completed id=video_abc123 download_url=https://api.openai.com/v1/videos/video_abc123/content?variant=video
 ```
 
 当事件为 `video.failed` 时，日志类似：
@@ -308,4 +286,3 @@ curl -X POST https://sora-webhook-listener.vercel.app/api/sora-webhook \
 - **重试机制**：如果你的业务处理失败，可以按需实现队列和重试逻辑。
 
 以上步骤完成后，你将拥有一个可在 Vercel 上稳定运行的 Sora 视频 Webhook 监听服务，并在每次视频生成完成时，将对应视频的可下载完整链接输出到日志中。祝使用顺利！
-
