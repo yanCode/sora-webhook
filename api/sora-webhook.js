@@ -1,9 +1,28 @@
 const express = require('express');
+const OpenAI = require('openai');
 
 const app = express();
 
-// Parse JSON bodies
-app.use(express.json());
+// Use raw bodies so we can verify the signature before parsing JSON
+app.use(
+  express.raw({
+    type: 'application/json',
+    limit: '1mb',
+  })
+);
+
+const OPENAI_WEBHOOK_SECRET = process.env.OPENAI_WEBHOOK_SECRET;
+
+if (!OPENAI_WEBHOOK_SECRET) {
+  throw new Error(
+    'OPENAI_WEBHOOK_SECRET must be set before starting the webhook server.'
+  );
+}
+
+const openaiClient = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  webhookSecret: OPENAI_WEBHOOK_SECRET,
+});
 
 // Helper to build full download URL from video ID
 function buildVideoDownloadUrl(videoId) {
@@ -12,16 +31,25 @@ function buildVideoDownloadUrl(videoId) {
 }
 
 // Handle all POST requests to this function
-app.post('*', (req, res) => {
-  const payload = req.body || {};
-  const { type, data } = payload;
+app.post('*', async (req, res) => {
+  const rawBody = req.body ? req.body.toString('utf-8') : '';
+
+  let event;
+  try {
+    event = await openaiClient.webhooks.unwrap(rawBody, req.headers);
+  } catch (error) {
+    console.error('[Sora Webhook] Invalid webhook signature:', error);
+    return res.status(401).json({ error: 'Invalid webhook signature' });
+  }
+
+  const { type, data } = event;
 
   const videoId = data && data.id;
 
   if (!type || !videoId) {
     console.warn(
       '[Sora Webhook] Invalid payload received:',
-      JSON.stringify(payload)
+      JSON.stringify(event)
     );
     return res.status(400).json({ error: 'Invalid payload' });
   }
